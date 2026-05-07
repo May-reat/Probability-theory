@@ -1,0 +1,112 @@
+<!DOCTYPE html> <html lang="ru"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>Теория вероятности. Мемори</title> <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8f9fa; padding: 20px; text-align: center; }
+        .container { max-width: 900px; margin: auto; }
+        .game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 20px; }
+        .memory-card { perspective: 1000px; position: relative; width: 100%; aspect-ratio: 1/1; cursor: pointer; z-index: 1; transition: transform 0.3s ease; }
+        .memory-card:hover { z-index: 100; transform: scale(1.05); }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .memory-card.flipped .card-inner { transform: rotateY(180deg); }
+        .memory-card.flipped:hover { transform: scale(1.05); }
+        .memory-card.matched { cursor: default; opacity: 0.6; }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 8px; border: 3px solid #87CEFA; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; box-sizing: border-box; }
+        .card-front { transform: rotateY(180deg); background: white; }
+        .card-back { background: #007bff; color: white; font-size: 2em; }
+        .card-image { width: 100%; height: 70%; object-fit: cover; border-radius: 4px; transition: transform 0.3s ease; }
+        .memory-card.flipped:hover .card-front { overflow: visible; }
+        .memory-card.flipped:hover .card-image { transform: scale(2); }
+        .card-text { font-size: 12px; color: #333; text-align: center; line-height: 1.2; word-break: break-word; max-height: 30%; }
+        .card-text-only { font-size: 16px; font-weight: 500; }
+        .controls { margin: 20px 0; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border-radius: 5px; border: 1px solid #ccc; background: #f0f0f0;}
+        button:hover { background: #e0e0e0; }
+    </style> </head> <body> <div class="container"> <h3>Теория вероятности. Мемори</h3> <div id="gameGrid" class="game-grid"></div> <div class="controls"><button onclick="initGame()">Новая игра</button></div> </div> <script id="gameData" type="application/json">{"pairs":[{"id":1,"cardA":{"img":null,"text":"Особенности какой игры положены в основу математических произведений таких известных итальянских математиков XVI века как Д.Кардано и Г.Галилея?"},"cardB":{"img":null,"text":"игра в кости"}},{"id":2,"cardA":{"img":null,"text":"Считается, что зарождение теории вероятностей произошло …"},"cardB":{"img":null,"text":"в процессе переписки Б. Паскаля и П. Ферма"}},{"id":3,"cardA":{"img":null,"text":"Какое понятие встречалось в переписке Б. Паскаля и П. Ферма, которое потом широко использовал Х. Гюйгенс для решения различных задач?"},"cardB":{"img":null,"text":"математическое ожидание"}},{"id":4,"cardA":{"img":null,"text":"Кто написал и издал в 1657 г. первый трактат по теории вероятности под названием «О расчетах в азартных играх»?"},"cardB":{"img":null,"text":"Гюйгенс"}},{"id":5,"cardA":{"img":null,"text":"Только после трудов этого математика стало возможным использование научно обоснованных методов в теории вероятностей"},"cardB":{"img":null,"text":"П. Лаплас"}},{"id":6,"cardA":{"img":null,"text":"Кто был автором первой работы по теории вероятности на русском языке?"},"cardB":{"img":null,"text":"А. Павловский"}},{"id":7,"cardA":{"img":null,"text":"Какие известные украинские математики сыграли огромную роль в распространении идей теории вероятностей и математической статистики в России и Украине?"},"cardB":{"img":null,"text":"В. Буняковский, М. Остроградский"}},{"id":8,"cardA":{"img":null,"text":"Кто первый в России уделил большое внимание прикладным вопросам теории вероятностей?"},"cardB":{"img":null,"text":"В. Буняковский"}},{"id":9,"cardA":{"img":null,"text":"В работе «Основные понятия теории вероятностей» (1936) этого математика завершился этап построения теории вероятностей как целостной математической теории"},"cardB":{"img":null,"text":"Колмогоров"}}]}</script> <script>
+        let gameCards = [];
+        let firstFlipped = null, secondFlipped = null;
+        let lockBoard = false;
+        let totalPairs = 0;
+        let matchedPairs = 0;
+
+        function initGame() {
+            const data = JSON.parse(document.getElementById('gameData').textContent);
+            const pairs = data.pairs;
+            totalPairs = pairs.length;
+            matchedPairs = 0;
+            
+            gameCards = [];
+            pairs.forEach(p => {
+                gameCards.push({ ...p.cardA, pairId: p.id, gameId: gameCards.length });
+                gameCards.push({ ...p.cardB, pairId: p.id, gameId: gameCards.length });
+            });
+            
+            shuffle(gameCards);
+            renderGame();
+        }
+        
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+        
+        function renderGame() {
+            const gameGrid = document.getElementById('gameGrid');
+            const createCardFace = (card) => {
+                const image = card.img ? `<img src="${card.img}" class="card-image">` : '';
+                const text = card.text ? `<div class="card-text ${!card.img ? 'card-text-only' : ''}">${card.text}</div>` : '';
+                return image + text;
+            };
+            gameGrid.innerHTML = gameCards.map(card => `
+                <div class="memory-card" data-game-id="${card.gameId}"> <div class="card-inner"> <div class="card-face card-back"></div> <div class="card-face card-front">${createCardFace(card)}</div> </div> </div>
+            `).join('');
+            document.querySelectorAll('.memory-card').forEach(c => c.addEventListener('click', () => flipCard(c)));
+        }
+        
+        function flipCard(cardElement) {
+            if (lockBoard || cardElement.classList.contains('flipped') || cardElement === firstFlipped?.element) return;
+            
+            const gameId = parseInt(cardElement.dataset.gameId);
+            const cardData = gameCards.find(c => c.gameId === gameId);
+            cardElement.classList.add('flipped');
+            
+            if (!firstFlipped) {
+                firstFlipped = { card: cardData, element: cardElement };
+            } else {
+                secondFlipped = { card: cardData, element: cardElement };
+                lockBoard = true;
+                setTimeout(checkForMatch, 500);
+            }
+        }
+
+        function checkForMatch() {
+            if (firstFlipped.card.pairId === secondFlipped.card.pairId) {
+                disableCards();
+            } else {
+                unflipCards();
+            }
+        }
+
+        function disableCards() {
+            firstFlipped.element.classList.add('matched');
+            secondFlipped.element.classList.add('matched');
+            matchedPairs++;
+            if (matchedPairs === totalPairs) {
+                setTimeout(() => alert('Поздравляем! Вы нашли все пары!'), 300);
+            }
+            resetBoard();
+        }
+
+        function unflipCards() {
+            setTimeout(() => {
+                firstFlipped.element.classList.remove('flipped');
+                secondFlipped.element.classList.remove('flipped');
+                resetBoard();
+            }, 1000);
+        }
+        
+        function resetBoard() {
+            [firstFlipped, secondFlipped, lockBoard] = [null, null, false];
+        }
+        
+        document.addEventListener('DOMContentLoaded', initGame);
+    </script> </body> </html>
